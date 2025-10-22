@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FocusFlow — Personal Productivity Dashboard</title>
+<style>
+  :root{
+    --bg: #0f1220;
+    --card:#171a2b;
+    --muted:#8a90a7;
+    --text:#e9ecf8;
+    --ring:#3a7afe;
+    --work:#3b82f6;        /* blue */
+    --wellbeing:#10b981;   /* emerald */
+    --learning:#f59e0b;    /* amber */
+    --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu,"Helvetica Neue",Arial;
+    color:var(--text);
+    background:
+      radial-gradient(1200px 800px at 10% -10%, #1c2140 0%, transparent 60%),
+      radial-gradient(1000px 600px at 110% 0%, #1a243d 0%, transparent 60%),
+      var(--bg);
+    padding:24px;
+  }
+
+  .app{
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  header{
+    display:flex; gap:16px; align-items:center; flex-wrap:wrap;
+  }
+  .title{
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 800;
+    letter-spacing:.3px;
+    background: linear-gradient(90deg,#ffffff 0%, #b9c5ff 50%, #ffffff 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .today{
+    margin-left:auto; color:var(--muted); font-weight:600;
+  }
+  .quote{
+    background:linear-gradient(135deg, #1a1f35 0%, #14182b 100%);
+    border:1px solid #252a45; border-radius:16px; padding:14px 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .quote small{ color:var(--muted) }
+
+  .grid{
+    display:grid; gap:20px;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+  }
+  @media (max-width: 980px){ .grid{ grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 680px){ .grid{ grid-template-columns: 1fr; } }
+
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.00));
+    border:1px solid #262a43;
+    border-radius:20px; padding:18px; display:flex; flex-direction:column; gap:14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .card .head{display:flex; align-items:center; gap:10px}
+  .badge{
+    font-weight:800; letter-spacing:.2px; font-size:12px; padding:4px 8px; border-radius:999px; color:#0b0b0e;
+    background:var(--muted); border:1px solid rgba(0,0,0,.25);
+  }
+  .badge.work{ background: color-mix(in srgb, var(--work) 80%, white); }
+  .badge.wellbeing{ background: color-mix(in srgb, var(--wellbeing) 80%, white); }
+  .badge.learning{ background: color-mix(in srgb, var(--learning) 80%, white); }
+
+  .progress{
+    height:10px; width:100%; background:#121425; border-radius:999px;
+    border:1px solid #2a2e4f; overflow:hidden; position:relative;
+  }
+  .progress > i{
+    position:absolute; inset:0; width:0%;
+    background: linear-gradient(90deg, rgba(255,255,255,.15), transparent 35%) no-repeat,
+                var(--work);
+    border-right:1px solid rgba(255,255,255,.25);
+    transition:width .35s ease;
+  }
+  .progress.wellbeing > i{ background: linear-gradient(90deg, rgba(255,255,255,.15), transparent 35%) no-repeat, var(--wellbeing); }
+  .progress.learning  > i{ background: linear-gradient(90deg, rgba(255,255,255,.15), transparent 35%) no-repeat, var(--learning); }
+
+  .adder{
+    display:flex; gap:8px;
+  }
+  .adder input{
+    flex:1; padding:10px 12px; border-radius:12px; border:1px solid #2a2e4f; background:#111427; color:var(--text);
+    outline:none; box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .adder button{
+    padding:10px 12px; border-radius:12px; border:1px solid #2a2e4f; background:#141a33; color:var(--text); cursor:pointer;
+  }
+  .adder button:hover{ filter:brightness(1.1) }
+
+  .list{
+    display:flex; flex-direction:column; gap:8px; min-height: 10px;
+  }
+  .item{
+    display:grid; grid-template-columns: 26px 1fr auto; gap:8px; align-items:center;
+    background:#111427; border:1px solid #242a47; border-radius:12px; padding:10px 12px;
+  }
+  .item input[type="checkbox"]{
+    width:18px; height:18px; accent-color: var(--work);
+  }
+  .item.done{ opacity:.65 }
+  .item .text{
+    overflow-wrap:anywhere;
+  }
+  .item .actions{
+    display:flex; gap:6px;
+  }
+  .btn{
+    font-size:12px; padding:6px 8px; border-radius:8px; border:1px solid #2a2e4f; background:#181c33; color:var(--text);
+    cursor:pointer;
+  }
+  .btn:hover{ filter:brightness(1.12) }
+  .btn.link{ background:transparent; border-color:transparent; color:var(--muted); padding:0 4px; }
+  .btn.danger{ border-color: color-mix(in srgb, var(--danger) 50%, #2a2e4f); }
+  .muted{ color:var(--muted) }
+
+  footer{
+    display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between; color:var(--muted);
+    padding-top:6px;
+  }
+  .tiny{font-size:12px}
+
+  /* Small touches */
+  .kbd{font:12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace; background:#0c0f1f; border:1px solid #2a2e4f; padding:2px 6px; border-radius:6px; color:#b9c5ff}
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div>
+        <div class="title">FocusFlow</div>
+        <div class="muted tiny">Goals • Habits • Tasks — reset daily checkmarks, keep your list forever</div>
+      </div>
+      <div class="today" id="today"></div>
+    </header>
+
+    <section class="quote" aria-live="polite">
+      <div id="quoteText">Loading motivation…</div>
+      <small id="quoteAuthor"></small>
+    </section>
+
+    <section class="grid" id="grid">
+      <!-- Cards get rendered here -->
+    </section>
+
+    <footer>
+      <div class="tiny">
+        Tips: Press <span class="kbd">Enter</span> to add, <span class="kbd">Alt</span>+<span class="kbd">↑/↓</span> to move items, <span class="kbd">Del</span> to delete focused item.
+      </div>
+      <div>
+        <button class="btn" id="backup">Export</button>
+        <button class="btn" id="restore">Import</button>
+        <button class="btn danger" id="resetDay" title="Uncheck everything for today only">Clear Today’s Checks</button>
+      </div>
+    </footer>
+  </div>
+
+<script>
+/* ======= Data & Persistence ======= */
+const STORAGE_KEY = "focusflow_v1";
+const TODAY = (new Date()).toISOString().slice(0,10); // YYYY-MM-DD
+
+const DEFAULT_DATA = {
+  lastSeenDate: TODAY,
+  categories: {
+    Work:      { color: "work",      items: [] },
+    Wellbeing: { color: "wellbeing", items: [] },
+    Learning:  { color: "learning",  items: [] },
+  },
+  // Per-day completion by item id: { [date]: { [id]: true } }
+  done: { }
+};
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return structuredClone(DEFAULT_DATA);
+    const data = JSON.parse(raw);
+    // ensure structure
+    return Object.assign(structuredClone(DEFAULT_DATA), data);
+  }catch{
+    return structuredClone(DEFAULT_DATA);
+  }
+}
+function save(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = load();
+
+// Auto-init done map for today
+if(!state.done[TODAY]) state.done[TODAY] = {};
+
+// If day rolled over, keep lists but naturally all checkboxes are false for today (done[TODAY] empty)
+state.lastSeenDate = TODAY;
+save();
+
+/* ======= Quotes (daily-rotating, deterministic) ======= */
+const QUOTES = [
+  ["Small progress each day adds up to big results.","Satya Nani"],
+  ["What gets measured gets managed.","Peter Drucker"],
+  ["You do not rise to the level of your goals. You fall to the level of your systems.","James Clear"],
+  ["Well begun is half done.","Aristotle"],
+  ["Action is the foundational key to all success.","Pablo Picasso"],
+  ["The secret of getting ahead is getting started.","Mark Twain"],
+  ["We are what we repeatedly do. Excellence, then, is not an act, but a habit.","Will Durant"],
+  ["The man who moves a mountain begins by carrying away small stones.","Confucius"],
+  ["Focus on being productive instead of busy.","Tim Ferriss"],
+  ["Discipline equals freedom.","Jocko Willink"],
+  ["Simplicity is the ultimate sophistication.","Leonardo da Vinci"],
+  ["If it’s not on your calendar, it’s not real.","Unknown"],
+  ["Do the hard things first.","Cal Newport"],
+];
+function dailyQuote(){
+  // Pick by date index so it’s stable for the day
+  const d = new Date(TODAY);
+  const idx = (d.getFullYear()*372 + (d.getMonth()+1)*31 + d.getDate()) % QUOTES.length;
+  return QUOTES[idx];
+}
+
+/* ======= DOM Helpers ======= */
+const $ = sel => document.querySelector(sel);
+function el(tag, attrs={}, ...children){
+  const node = document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(k === "class") node.className = v;
+    else if(k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+    else if(k === "dataset"){ for(const [dk,dv] of Object.entries(v)) node.dataset[dk]=dv; }
+    else if(k === "aria"){ for(const [ak,av] of Object.entries(v)) node.setAttribute(`aria-${ak}`, av); }
+    else if(v !== null && v !== undefined) node.setAttribute(k, v);
+  }
+  for(const c of children){
+    if(c==null) continue;
+    node.append(c.nodeType ? c : document.createTextNode(c));
+  }
+  return node;
+}
+function uid(){ return Math.random().toString(36).slice(2,10); }
+
+/* ======= Rendering ======= */
+const grid = $("#grid");
+
+function render(){
+  $("#today").textContent = new Date(TODAY).toLocaleDateString(undefined, {weekday:"long", year:"numeric", month:"short", day:"numeric"});
+  const [qt, qa] = dailyQuote();
+  $("#quoteText").textContent = `“${qt}”`;
+  $("#quoteAuthor").textContent = `— ${qa}`;
+
+  grid.innerHTML = "";
+  for(const [cat, cfg] of Object.entries(state.categories)){
+    grid.append(renderCategory(cat, cfg));
+  }
+}
+
+function computeProgress(catName){
+  const items = state.categories[catName].items;
+  if(items.length===0) return 0;
+  const dones = state.done[TODAY] || {};
+  const doneCount = items.reduce((n, it)=> n + (dones[it.id] ? 1 : 0), 0);
+  return Math.round(100 * doneCount / items.length);
+}
+
+function renderCategory(catName, cfg){
+  const card = el("div", {class:"card", role:"region", aria:{label:catName}});
+  const head = el("div", {class:"head"},
+    el("span", {class:`badge ${cfg.color}`}, catName),
+    el("span", {class:"muted tiny", style:"margin-left:auto"}, () => {
+      const t = document.createElement("span");
+      const items = state.categories[catName].items.length;
+      t.textContent = `${items} item${items!==1?"s":""}`;
+      return t;
+    }())
+  );
+
+  // Progress
+  const prog = el("div", {class:`progress ${cfg.color}`}, el("i"));
+  const setProg = () => prog.firstElementChild.style.width = computeProgress(catName) + "%";
+  setProg();
+
+  // Adder
+  const input = el("input", {type:"text", placeholder:`Add a ${catName.toLowerCase()} goal…`, autocomplete:"off"});
+  const addBtn = el("button", {class:"btn", title:"Add"}, "Add");
+  const adder = el("div", {class:"adder"}, input, addBtn);
+
+  const list = el("div", {class:"list", id:`list-${catName}`});
+
+  function addItem(text){
+    if(!text || !text.trim()) return;
+    const item = { id: uid(), text: text.trim(), createdAt: Date.now() };
+    state.categories[catName].items.push(item);
+    save();
+    list.append(renderItem(catName, item, setProg));
+    setProg();
+  }
+
+  addBtn.addEventListener("click", ()=>{ addItem(input.value); input.value=""; input.focus(); });
+  input.addEventListener("keydown", (e)=>{
+    if(e.key==="Enter"){ addItem(input.value); input.value=""; }
+  });
+
+  // Existing items
+  for(const it of state.categories[catName].items){
+    list.append(renderItem(catName, it, setProg));
+  }
+
+  card.append(head, prog, adder, list);
+  return card;
+}
+
+function renderItem(catName, item, onChange){
+  const doneToday = !!(state.done[TODAY]?.[item.id]);
+  const row = el("div", {class:"item"+(doneToday?" done":""), tabindex:"0", dataset:{id:item.id, cat:catName}});
+
+  const checkbox = el("input", {type:"checkbox", checked:doneToday?true:undefined, onChange:(e)=>{
+    const checked = e.target.checked;
+    if(!state.done[TODAY]) state.done[TODAY]={};
+    state.done[TODAY][item.id] = checked ? true : undefined;
+    if(!checked) delete state.done[TODAY][item.id];
+    row.classList.toggle("done", checked);
+    save(); onChange();
+  }});
+
+  const label = el("div", {class:"text", contenteditable:"true", spellcheck:"true", onBlur:(e)=>{
+    const t = e.target.textContent.trim();
+    item.text = t || item.text;
+    e.target.textContent = item.text; // normalize empty edits
+    save();
+  }}, item.text);
+
+  const actions = el("div", {class:"actions"},
+    el("button", {class:"btn link", title:"Move up", onClick:()=>moveItem(catName, item.id, -1)}, "↑"),
+    el("button", {class:"btn link", title:"Move down", onClick:()=>moveItem(catName, item.id, +1)}, "↓"),
+    el("button", {class:"btn danger", title:"Delete", onClick:()=>removeItem(catName, item.id, row, onChange)}, "Delete")
+  );
+
+  // Keyboard shortcuts
+  row.addEventListener("keydown",(e)=>{
+    if(e.altKey && (e.key==="ArrowUp" || e.key==="ArrowDown")){
+      e.preventDefault();
+      moveItem(catName, item.id, e.key==="ArrowUp" ? -1 : +1);
+      // Rerender the category list only
+      render(); // simple path; keeps code clean
+      // Restore focus roughly where it was:
+      const node = document.querySelector(`.item[data-id="${item.id}"]`);
+      if(node) node.focus();
+    }else if(e.key==="Delete"){
+      e.preventDefault();
+      removeItem(catName, item.id, row, onChange);
+    }
+  });
+
+  row.append(checkbox, label, actions);
+  return row;
+}
+
+function moveItem(catName, id, delta){
+  const arr = state.categories[catName].items;
+  const i = arr.findIndex(x=>x.id===id);
+  if(i<0) return;
+  const j = Math.max(0, Math.min(arr.length-1, i+delta));
+  if(i===j) return;
+  const [it] = arr.splice(i,1);
+  arr.splice(j,0,it);
+  save();
+}
+
+function removeItem(catName, id, node, onChange){
+  const arr = state.categories[catName].items;
+  const i = arr.findIndex(x=>x.id===id);
+  if(i<0) return;
+  arr.splice(i,1);
+  // also clear completion states for all dates
+  for(const d of Object.keys(state.done)) delete state.done[d][id];
+  node?.remove();
+  save();
+  onChange();
+}
+
+/* ======= Backup / Import / Reset ======= */
+$("#backup").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `focusflow-backup-${TODAY}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 500);
+});
+
+$("#restore").addEventListener("click", ()=>{
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "application/json";
+  inp.addEventListener("change", ()=>{
+    const file = inp.files[0]; if(!file) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try{
+        const data = JSON.parse(fr.result);
+        // minimal validation
+        if(!data.categories || !data.done) throw new Error("Invalid backup");
+        state = Object.assign(structuredClone(DEFAULT_DATA), data);
+        // ensure today bucket present
+        if(!state.done[TODAY]) state.done[TODAY] = {};
+        save(); render();
+        alert("Import successful.");
+      }catch(err){
+        alert("Could not import: "+err.message);
+      }
+    };
+    fr.readAsText(file);
+  });
+  inp.click();
+});
+
+$("#resetDay").addEventListener("click", ()=>{
+  if(confirm("Uncheck everything for today? This does not delete your lists.")){
+    state.done[TODAY] = {};
+    save(); render();
+  }
+});
+
+/* ======= Boot ======= */
+render();
+</script>
+</body>
+</html>
